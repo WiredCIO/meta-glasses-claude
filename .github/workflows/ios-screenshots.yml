@@ -66,9 +66,9 @@ jobs:
             # Smoke test: is the app still running?
             xcrun simctl spawn "$UDID" launchctl list | grep -q "com.raybanclaude.app" || { echo "App crashed ($NAME)"; exit 1; }
           }
-          NAME=1-gespraech shoot
-          NAME=2-anruf-rueckfrage shoot -demoConfirm
-          NAME=3-einstellungen shoot -demoSettings
+          NAME=1-conversation shoot
+          NAME=2-call-confirmation shoot -demoConfirm
+          NAME=3-settings shoot -demoSettings
           ls -la screenshots
 
       - name: Crash reports

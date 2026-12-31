@@ -23,17 +23,17 @@
   <a href="https://github.com/diegohosilver/RayBanClaude/releases/latest"><b>📱 iPhone app</b></a> ·
   <a href="#-quick-start-windows">Quick start</a> ·
   <a href="#-on-the-go-with-your-claude-subscription">On the go</a> ·
-  <a href="docs/IPHONE-OHNE-MAC.md">iPhone app without a Mac</a> ·
+  <a href="docs/IPHONE-WITHOUT-MAC.md">iPhone app without a Mac</a> ·
   <a href="#-faq">FAQ</a> ·
   <a href="docs/BUGFIXES.md">39 bugs fixed</a>
 </p>
 
 <p align="center">
-  <img src="docs/images/app-gespraech.png" width="250" alt="Conversation: Claude reads the rating plate of a boiler, a timer is running">
+  <img src="docs/images/app-conversation.png" width="250" alt="Conversation: Claude reads the rating plate of a boiler, a timer is running">
   &nbsp;
-  <img src="docs/images/app-anruf.png" width="250" alt="Confirmation before a call: call Mom (mobile)?">
+  <img src="docs/images/app-call.png" width="250" alt="Confirmation before a call: call Mom (mobile)?">
   &nbsp;
-  <img src="docs/images/app-einstellungen.png" width="250" alt="Settings: home address, on-the-go address (Tailscale) and token">
+  <img src="docs/images/app-settings.png" width="250" alt="Settings: home address, on-the-go address (Tailscale) and token">
 </p>
 
 ---
@@ -113,7 +113,7 @@ At home the app tries Wi-Fi first, on the go it automatically uses Tailscale –
    *More info → Run anyway*. Checksum: `RayBanClaude-Setup.exe.sha256` in the release.</sub>
 2. **Start "RayBan Claude"** – the first time, sign in to Claude and confirm *"Use this MCP server"* as well as
    *"I am using this for local development"* ([why?](#-faq)). The dashboard opens.
-3. **App on the iPhone** – without a Mac, for free: [guide](docs/IPHONE-OHNE-MAC.md)
+3. **App on the iPhone** – without a Mac, for free: [guide](docs/IPHONE-WITHOUT-MAC.md)
 4. **Scan the QR code** and off you go: *"Hey Claude, what do you see?"*
 5. *Optional for on the go:* [set up Tailscale](#-on-the-go-with-your-claude-subscription) – then it works over mobile data too.
 
@@ -279,7 +279,7 @@ once; if you swipe it away, it stops listening. Not yet tested on real hardware.
 <summary><b>Do I need a Mac or an Apple developer account?</b></summary>
 
 No. The app is built for free in the cloud and installed on Windows with Sideloadly and your regular Apple ID:
-[guide](docs/IPHONE-OHNE-MAC.md).
+[guide](docs/IPHONE-WITHOUT-MAC.md).
 </details>
 
 <details>
