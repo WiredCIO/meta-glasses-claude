@@ -62,14 +62,14 @@ Source: "..\start.cmd"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\firewall.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\docs\IPHONE-OHNE-MAC.md"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "..\docs\IPHONE-WITHOUT-MAC.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "RayBanClaude.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\RayBan Claude\RayBan Claude"; Filename: "{app}\start.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\RayBanClaude.ico"; Comment: "Start Claude with Ray-Ban Meta and iPhone"
 Name: "{autoprograms}\RayBan Claude\New conversation"; Filename: "{app}\start.cmd"; Parameters: "-Neu"; WorkingDir: "{app}"; IconFilename: "{app}\RayBanClaude.ico"; Comment: "Start RayBan Claude without the last conversation"
 Name: "{autoprograms}\RayBan Claude\Repeat setup"; Filename: "{app}\setup.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\RayBanClaude.ico"
-Name: "{autoprograms}\RayBan Claude\Install the iPhone app (guide)"; Filename: "{#RepoUrl}/blob/main/docs/IPHONE-OHNE-MAC.md"
+Name: "{autoprograms}\RayBan Claude\Install the iPhone app (guide)"; Filename: "{#RepoUrl}/blob/main/docs/IPHONE-WITHOUT-MAC.md"
 Name: "{autoprograms}\RayBan Claude\Uninstall RayBan Claude"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\RayBan Claude"; Filename: "{app}\start.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\RayBanClaude.ico"; Comment: "Start Claude with Ray-Ban Meta and iPhone"; Tasks: desktopicon
 
@@ -79,7 +79,7 @@ Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Fil
 ; Firewall: only this step needs administrator rights
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\firewall.ps1"""; Verb: "runas"; StatusMsg: "Opening the Windows firewall for the iPhone …"; Flags: shellexec waituntilterminated; Tasks: firewall
 Filename: "{app}\start.cmd"; WorkingDir: "{app}"; Description: "Start RayBan Claude now"; Flags: postinstall shellexec nowait skipifsilent
-Filename: "{#RepoUrl}/blob/main/docs/IPHONE-OHNE-MAC.md"; Description: "Open the guide: app on the iPhone (without a Mac)"; Flags: postinstall shellexec nowait skipifsilent unchecked
+Filename: "{#RepoUrl}/blob/main/docs/IPHONE-WITHOUT-MAC.md"; Description: "Open the guide: app on the iPhone (without a Mac)"; Flags: postinstall shellexec nowait skipifsilent unchecked
 
 [UninstallRun]
 ; Remove the link to the Claude desktop app again

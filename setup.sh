@@ -53,7 +53,7 @@ if [[ "$(uname)" == "Darwin" ]]; then
     (cd ios && xcodegen generate)
     ok "Xcode project generated: ios/RayBanClaude.xcodeproj (choose your team under Signing & Capabilities)"
   else
-    warn "Without a Mac/Xcode: use the prebuilt IPA from GitHub Actions – see docs/IPHONE-OHNE-MAC.md"
+    warn "Without a Mac/Xcode: use the prebuilt IPA from GitHub Actions – see docs/IPHONE-WITHOUT-MAC.md"
   fi
 fi
 

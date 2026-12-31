@@ -129,7 +129,7 @@ try {
     Write-Host "      The first time: sign in to Claude, confirm 'Use this MCP server' and"
     Write-Host "      'I am using this for local development'."
     Write-Host "   2. The dashboard opens: http://localhost:$Port"
-    Write-Host "   3. Install the iPhone app: docs\IPHONE-OHNE-MAC.md (free, with Sideloadly)"
+    Write-Host "   3. Install the iPhone app: docs\IPHONE-WITHOUT-MAC.md (free, with Sideloadly)"
     Write-Host "   4. Scan the QR code in the dashboard with the iPhone camera – done."
     Write-Host "   5. On the go: with Tailscale the remote address is included in the QR code automatically."
     Write-Host ""
