@@ -29,11 +29,11 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/app-gespraech.png" width="250" alt="Conversation: Claude reads the rating plate of a boiler, a timer is running">
+  <img src="docs/images/app-conversation.png" width="250" alt="Conversation: Claude reads the rating plate of a boiler, a timer is running">
   &nbsp;
-  <img src="docs/images/app-anruf.png" width="250" alt="Confirmation before a call: call Mom (mobile)?">
+  <img src="docs/images/app-call.png" width="250" alt="Confirmation before a call: call Mom (mobile)?">
   &nbsp;
-  <img src="docs/images/app-einstellungen.png" width="250" alt="Settings: home address, on-the-go address (Tailscale) and token">
+  <img src="docs/images/app-settings.png" width="250" alt="Settings: home address, on-the-go address (Tailscale) and token">
 </p>
 
 ---
