@@ -60,9 +60,20 @@ Alternatively just repeat step 3; settings and pairing are kept.
 The QR code holds the PC's VPN address. To pair over the home Wi-Fi, set `RAYBANCLAUDE_ALLOW_FROM=lan` and run
 `firewall.ps1 -Lan`.
 
-## Connecting the Ray-Ban Meta Gen 2
+## Glasses Camera
 
-1. Meta AI app → Settings → your glasses → **Developer mode** on, restart the glasses.
+Voice needs none of this. The steps below are for camera access only.
+
+Meta's requirements, from the Wearables Developer Center documentation:
+
+- A developer account at <https://wearables.developer.meta.com>, in an organization you create or join.
+- A verified organization. Meta has required business or identity verification since December 9, 2026.
+- Your personal Meta account set as a test account by that organization.
+- Meta AI app V302 or later and glasses software V130 or later, for toolkit 1.2.0.
+
+Then:
+
+1. Meta AI app: Settings > App Info, tap the App version number five times, turn on **Developer Mode**, and choose Enable.
 2. In RayBan Claude: Settings → **Connect glasses via Meta AI** → allow in the Meta AI app.
 3. Tap **Glasses** at the bottom right and confirm the camera permission.
 
