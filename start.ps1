@@ -6,10 +6,12 @@
   so it still knows what you talked about through the glasses. -New starts fresh.
 
   -Project <path> runs Claude Code in that folder. Without it, Claude Code runs in this folder.
+  -Port <number> sets the channel port for this run (default: RAYBANCLAUDE_PORT, else 18790).
 #>
 param(
     [Alias('Neu')][switch]$New,
-    [string]$Project
+    [string]$Project,
+    [ValidateRange(1024, 65535)][int]$Port
 )
 # Resolve -Project before leaving the caller's folder
 $WorkDir = $PSScriptRoot
@@ -25,7 +27,17 @@ if ($Project) {
 Set-Location -LiteralPath $WorkDir
 # Find freshly installed tools even if Windows has not reloaded the PATH yet
 $env:Path = "$env:USERPROFILE\.bun\bin;$env:USERPROFILE\.local\bin;$env:Path"
-$Port = if ($env:RAYBANCLAUDE_PORT) { $env:RAYBANCLAUDE_PORT } else { 18790 }
+if ($Port) { $env:RAYBANCLAUDE_PORT = "$Port" }
+$Port = if ($env:RAYBANCLAUDE_PORT) { [int]$env:RAYBANCLAUDE_PORT } else { 18790 }
+
+# Another program on the port would answer the phone in place of the channel
+$busy = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($busy) {
+    $owner = (Get-Process -Id $busy.OwningProcess -ErrorAction SilentlyContinue).ProcessName
+    Write-Host "Port $Port is in use by $owner (process $($busy.OwningProcess)). Start with -Port <number> and run firewall.ps1 with the same -Port." -ForegroundColor Red
+    Read-Host "Press Enter to exit"
+    exit 1
+}
 
 if (-not (Get-Command claude -ErrorAction SilentlyContinue)) {
     Write-Host "Claude Code is missing. Run setup.cmd first." -ForegroundColor Red
@@ -43,9 +55,13 @@ Start-Job -ArgumentList $Port -ScriptBlock {
     param($Port)
     for ($i = 0; $i -lt 90; $i++) {
         try {
-            Invoke-WebRequest -Uri "http://localhost:$Port/health" -UseBasicParsing -TimeoutSec 2 | Out-Null
-            Start-Process "http://localhost:$Port"
-            return
+            # /api/local exists only on the channel server, so another program on the port is not mistaken for it
+            $local = Invoke-RestMethod -Uri "http://localhost:$Port/api/local" -TimeoutSec 2
+            if ($null -ne $local.port) {
+                Start-Process "http://localhost:$Port"
+                return
+            }
+            Start-Sleep -Seconds 1
         } catch { Start-Sleep -Seconds 1 }
     }
 } | Out-Null

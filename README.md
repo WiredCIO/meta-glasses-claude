@@ -49,7 +49,7 @@ The Build iOS app workflow in the Actions tab produces an unsigned `RayBanClaude
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `RAYBANCLAUDE_PORT` | 18790 | Listening port |
+| `RAYBANCLAUDE_PORT` | 18790 | Listening port. `start.cmd -Port` and `firewall.ps1 -Port` set it for one PC. |
 | `RAYBANCLAUDE_ALLOW_FROM` | 100.64.0.0/10 | Allowed source ranges, comma-separated. `lan` adds the private ranges. |
 | `RAYBANCLAUDE_ATTACH_ROOTS` | none | Extra attachment folders, semicolon-separated |
 
