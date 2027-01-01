@@ -31,13 +31,15 @@ on the phone), `phone_action`/`action_result` (timer, call … on the iPhone),
 
 ## On the go: two addresses, one PC
 
-Besides the home address, the pairing link optionally contains `remote` – the PC's Tailscale address
-(100.64.0.0/10, detected from the "Tailscale" adapter). The app (`ClaudeBridge`) tries the addresses in order:
+The channel server answers loopback and the sources in `RAYBANCLAUDE_ALLOW_FROM` (default `100.64.0.0/10`, the VPN
+range). Everything else gets 403. By default the pairing link holds only the PC's VPN address as `host`. With LAN access
+(`RAYBANCLAUDE_ALLOW_FROM=lan`) `host` is the home address and `remote` is the VPN address. The app (`ClaudeBridge`)
+then tries the addresses in order:
 
 | iPhone network | Order |
 |---|---|
-| Wi-Fi | home address → Tailscale |
-| mobile data only | Tailscale |
+| Wi-Fi | home address → VPN address |
+| mobile data only | VPN address |
 
 A network change (`NWPathMonitor`) or a failed ping restarts the connection immediately.
 If the PC cannot be reached at any address and an API key is stored, the app asks Claude directly.
@@ -90,27 +92,23 @@ Recording (`AVAudioEngine`) keeps running, only speech recognition switches (`Re
 app keep running with background audio, even with the iPhone locked. Without a wake word the microphone is released
 entirely.
 
-## Link with the Claude desktop app
+## Session files
 
 - The channel writes the conversation history (`~/.claude/channels/raybanclaude/verlauf/JJJJ-MM-TT.md`, 30 days) and
   a copy of the memory list (`gedaechtnis.json`).
-- `channel/bridge.ts` is a separate MCP server (stdio) for the Claude desktop app with `brille_verlauf`,
-  `brille_gedaechtnis` and `brille_merken`. Pending facts (`gedaechtnis-neu.json`) are picked up by the channel as soon as
-  the iPhone is connected, and sent to the app as `memory`/`add`.
-- `channel/link-desktop.ts` registers the bridge in `claude_desktop_config.json` (regular and Store version, with a
-  backup copy); `--remove` unregisters it again.
-- `start.ps1` starts Claude Code with `--continue` if there is already a session in this folder.
+- The `reply` tool attaches files from that state folder only (`outbox`), plus folders listed in
+  `RAYBANCLAUDE_ATTACH_ROOTS`.
+- `start.ps1` starts Claude Code with `--continue` if there is already a session in the working folder.
 
 ## Memory
 
 - **The app is the source of truth** (`MemoryStore`, JSON file with data protection class
   *complete until first user authentication*). Max. 200 entries of 300 characters each.
 - **Channel:** On connecting and after every change the app sends `memory_sync`. The server keeps a
-  copy (RAM + `gedaechtnis.json` for the Claude app) and prepends it to the *first* message to Claude –
+  copy (RAM + `gedaechtnis.json`) and prepends it to the *first* message to Claude –
   again only if it has changed. The `remember`/`forget` tools change the copy and send `memory` (add/remove) to the app.
 - **Direct:** The list is in the first user message of a history (the system prompt stays the same →
   prompt caching), `remember`/`forget` run locally.
-- **Gateway:** The list is sent once per conversation; remembering there only works via the app.
 - Entries are expressly **facts, not instructions** for Claude; Claude should not store text from images or
   web pages.
 
@@ -119,18 +117,19 @@ entirely.
 | Component | File(s) | Purpose |
 |---|---|---|
 | Channel server | `channel/server.ts` | MCP channel, route table with access levels (public/local/token/admin), WebSocket |
-| Helper modules | `channel/lib/*.ts` | Constants, regexes with examples, validation, LAN/Tailscale detection, phone actions, memory |
+| Helper modules | `channel/lib/*.ts` | Constants, regexes with examples, validation, LAN/VPN detection, source allowlist, attachment checks, phone actions, memory |
 | Dashboard | `channel/dashboard.*` | QR pairing, activity, voice; `localhost` only, strict CSP |
-| Gateway | `server/src/*.ts` | Alternative without Claude Code: Claude API + MCP client + skills |
 | `RayBanManager` | `ios/…/Services/RayBanManager.swift` | DAT 1.0.1: registration, persistent session, gestures (inputs), camera per photo, device state |
 | `CameraManager` | `ios/…/Services/CameraManager.swift` | iPhone camera, JPEG throttling, QR/barcodes |
 | `SpeechManager` | `ios/…/Services/SpeechManager.swift` | Speech recognition (on-device), speech output |
-| `ClaudeBridge` | `ios/…/Services/ClaudeBridge.swift` | WebSocket/REST, Wi-Fi → Tailscale, reconnect with backoff, token header |
+| `ClaudeBridge` | `ios/…/Services/ClaudeBridge.swift` | WebSocket/REST, Wi-Fi → VPN, reconnect with backoff, token header |
 | `DirectClaudeClient` | `ios/…/Services/DirectClaudeClient.swift` | Without PC: Claude API directly, tool loop, prompt caching |
-| `MemoryStore` | `ios/…/Services/MemoryStore.swift` | Memory: store, sync, import from the Claude app |
+| `MemoryStore` | `ios/…/Services/MemoryStore.swift` | Memory: store, sync, import |
 | `SessionViewModel` | `ios/…/ViewModels/SessionViewModel.swift` | Flow control, timeouts, pairing, approvals, glasses gestures |
 
 ## Access levels in the channel server
+
+The source allowlist applies before every level.
 
 | Level | Condition | Routes |
 |---|---|---|

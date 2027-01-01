@@ -7,7 +7,6 @@ Thanks for helping out! Bugs and ideas are welcome as an [Issue](https://github.
 | Part | Tools | Commands |
 |---|---|---|
 | Channel (`channel/`) | Bun ≥ 1.1 | `bun install` · `bun run typecheck` · `bun test` · `bun audit` |
-| Gateway (`server/`) | Node ≥ 20 | `npm ci` · `npm run build` · `npm audit` |
 | iPhone app (`ios/`) | macOS, Xcode ≥ 26.4, XcodeGen | `xcodegen generate` · build in Xcode – or just push, GitHub Actions builds the IPA |
 
 Your own signing values belong in `ios/Secrets.xcconfig` (do not commit).
@@ -19,7 +18,7 @@ Your own signing values belong in `ios/Secrets.xcconfig` (do not commit).
   every regex with a description, example and regex101 link (see `channel/lib/patterns.ts`).
 - Security: no secrets in code, validate input at the boundary (allowlist),
   no internal error details to clients, new routes with the appropriate access level.
-- Before a pull request: tests green, `bun audit`/`npm audit` with no findings, short OWASP check in the PR description.
+- Before a pull request: tests green, `bun audit` with no findings, short OWASP check in the PR description.
 
 ## Reporting bugs
 

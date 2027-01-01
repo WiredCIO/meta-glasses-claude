@@ -1,7 +1,8 @@
 # Bugs found and fixed
 
 Inventory of the original code (mrdulasolutions/visionclaude, as of `a6e9cc3`) and
-what became of it in RayBan Claude. Severity: 🔴 critical · 🟠 high · 🟡 medium · ⚪ low.
+what became of it in RayBan Claude.
+This fork has since removed the gateway, the Windows installer, and the Claude desktop app link. Severity: 🔴 critical · 🟠 high · 🟡 medium · ⚪ low.
 
 ## Critical – project unusable or exposed
 

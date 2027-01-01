@@ -53,12 +53,12 @@ Alternatively just repeat step 3; settings and pairing are kept.
 
 ## 5. Pair with the PC
 
-1. Start **"RayBan Claude"** on the PC (`start.cmd`, or the desktop icon if you used the Windows installer) → the dashboard opens.
-2. With the iPhone on the same Wi-Fi, point the regular **Camera app** at the QR code.
+1. Start **"RayBan Claude"** on the PC (`start.cmd`) → the dashboard opens.
+2. With the iPhone on the same VPN as the PC, point the regular **Camera app** at the QR code.
 3. "Open in RayBan Claude" → confirm **Pair**. Done.
 
-For **on the go via your Claude subscription**: set up Tailscale on PC and iPhone beforehand – then the
-on-the-go address is included in the QR code automatically ([guide](../README.md#-on-the-go-with-your-claude-subscription)).
+The QR code holds the PC's VPN address. To pair over the home Wi-Fi, set `RAYBANCLAUDE_ALLOW_FROM=lan` and run
+`firewall.ps1 -Lan`.
 
 ## Connecting the Ray-Ban Meta Gen 2
 

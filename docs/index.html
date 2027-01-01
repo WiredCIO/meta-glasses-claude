@@ -436,8 +436,7 @@ footer { border-top-color: var(--line); font-family: var(--font-mono); letter-sp
           <span class="fact">Camera <b>on request only</b></span>
         </div>
         <div class="cta-row">
-          <a class="btn primary" href="https://github.com/diegohosilver/RayBanClaude/releases/latest/download/RayBanClaude-Setup.exe">Download for Windows</a>
-          <a class="btn" href="#schnellstart">How it works</a>
+          <a class="btn primary" href="#schnellstart">How it works</a>
           <a class="btn" href="https://github.com/diegohosilver/RayBanClaude">Code on GitHub</a>
         </div>
         <p class="disclaimer">Unofficial open-source project (MIT), fork of visionclaude. Not affiliated with Meta, Ray-Ban/EssilorLuxottica or Anthropic.</p>
@@ -505,16 +504,14 @@ footer { border-top-color: var(--line); font-family: var(--font-mono); letter-sp
       <div class="features">
         <div class="feature"><span class="hud-label">Wake word</span><h3>“Hey Claude” or “Claudi”</h3><p>The app listens hands-free through the glasses’ microphone. A short chime, then your question – recognition runs only on the iPhone.</p></div>
         <div class="feature"><span class="hud-label">Phone actions</span><h3>Timers, alarms, calls</h3><p>“Call Mom”, “Wake me at half past six”, “Take me to the station”. The iPhone looks up contacts itself – numbers never go to Claude.</p></div>
-        <div class="feature"><span class="hud-label">On the go</span><h3>Via your subscription, on mobile too</h3><p>With Tailscale (free) the app reaches your PC at home over mobile data too – Wi-Fi at home, Tailscale on the go, automatically. If needed it asks directly with an API key.</p></div>
+        <div class="feature"><span class="hud-label">On the go</span><h3>Via your subscription, on mobile too</h3><p>Over your VPN the app reaches your PC on mobile data too. If needed it asks directly with an API key.</p></div>
         <div class="feature"><span class="hud-label">Pairing</span><h3>QR code instead of typing</h3><p>The dashboard on the PC shows a QR code. Point the iPhone camera at it, confirm “Pair” – IP, port and token are included.</p></div>
         <div class="feature"><span class="hud-label">Approvals</span><h3>Allow by saying “Yes”</h3><p>If Claude wants to run a tool, the app asks. Tap, or simply say “Yes” or “No”.</p></div>
         <div class="feature"><span class="hud-label">Photo on request</span><h3>Claude presses the shutter itself</h3><p>If Claude needs a sharper image, it triggers a photo on the glasses via <code>request_photo</code>.</p></div>
         <div class="feature"><span class="hud-label">Tools</span><h3>Your whole Claude session</h3><p>Read a business card and save it as a contact, photograph a defect and file it as a ticket – with your MCP servers.</p></div>
         <div class="feature"><span class="hud-label">Language</span><h3>Your language in, your language out</h3><p>On-device speech recognition with a selectable language (German is still supported), free iPhone voice. ElevenLabs optional for more natural sound.</p></div>
         <div class="feature"><span class="hud-label">Glasses first</span><h3>Camera only on request</h3><p>Like Meta AI: the glasses only take a photo when your question needs an image. The glasses’ microphone and speakers always take priority.</p></div>
-        <div class="feature"><span class="hud-label">Claude app</span><h3>Linked to your chats</h3><p>In the Claude app on the PC: “What did I ask through the glasses today?” or “Transfer what you know about me to the glasses”.</p></div>
-        <div class="feature"><span class="hud-label">Windows</span><h3>One installer</h3><p><code>RayBanClaude-Setup.exe</code>: double-click, Next, done – Bun, Claude Code, firewall and desktop icon included.</p></div>
-        <div class="feature"><span class="hud-label">Memory</span><h3>“Remember …”</h3><p>Names, preferences, appointments: Claude keeps them – with and without a PC. The list is stored encrypted on the iPhone, import from the Claude app included.</p></div>
+        <div class="feature"><span class="hud-label">Memory</span><h3>“Remember …”</h3><p>Names, preferences, appointments: Claude keeps them – with and without a PC. The list is stored encrypted on the iPhone.</p></div>
       </div>
       <div class="block-head">
         <span class="hud-label">11 expert modes + your own</span>
@@ -563,9 +560,8 @@ footer { border-top-color: var(--line); font-family: var(--font-mono); letter-sp
             <tr><td>Speech output</td><td class="free">free</td><td>iPhone voice; ElevenLabs optional</td></tr>
             <tr><td>Building the iPhone app</td><td class="free">free</td><td>GitHub Actions, public repo</td></tr>
             <tr><td>App on the iPhone</td><td class="free">free</td><td>Sideloadly + regular Apple ID, refresh every 7 days</td></tr>
-            <tr><td>On the go via the subscription</td><td class="free">free</td><td>Tailscale (personal plan) on PC and iPhone; the PC has to be on</td></tr>
+            <tr><td>On the go via the subscription</td><td class="free">free</td><td>VPN on PC and iPhone; the PC has to be on</td></tr>
             <tr><td>Entirely without a PC (optional)</td><td class="paid">approx. 1–3 ct per question</td><td>your own Anthropic API key; Sonnet about half the price, Haiku a fraction</td></tr>
-            <tr><td>Gateway mode (optional)</td><td class="paid">per request</td><td>your own Anthropic API key</td></tr>
           </tbody>
         </table>
       </div>
@@ -574,16 +570,16 @@ footer { border-top-color: var(--line); font-family: var(--font-mono); letter-sp
     <section class="block" id="schnellstart">
       <div class="block-head">
         <span class="hud-label">Quick start · Windows</span>
-        <h2>From download to the first “What do you see?”</h2>
+        <h2>From setup to the first “What do you see?”</h2>
       </div>
       <ol class="steps">
-        <li><div class="step-body"><h3>Download the installer and double-click it</h3><p><a href="https://github.com/diegohosilver/RayBanClaude/releases/latest/download/RayBanClaude-Setup.exe">RayBanClaude-Setup.exe</a> – sets up Bun, Claude Code, the firewall (home Wi-Fi and Tailscale only) and the Claude app link. If Windows warns (“Windows protected your PC”): <i>More info → Run anyway</i> – the file is not yet signed with a paid certificate. Without the installer: clone the project and run <code>setup.cmd</code>:</p>
+        <li><div class="step-body"><h3>Set up the PC</h3><p>Install <a href="https://bun.sh">Bun</a> and <a href="https://claude.com/claude-code">Claude Code</a>, clone the project, run <code>setup.cmd</code>, then run the firewall command it prints:</p>
           <div class="cmd"><code id="cmd-clone">git clone https://github.com/diegohosilver/RayBanClaude.git</code><button class="copy" type="button" data-copy="cmd-clone">Copy</button></div></div></li>
-        <li><div class="step-body"><h3>Start “RayBan Claude”</h3><p>Double-click the desktop icon – Claude Code starts with the channel and opens the dashboard. The first time, sign in to Claude and confirm “Use this MCP server” as well as “I am using this for local development”. The command behind it:</p>
+        <li><div class="step-body"><h3>Start “RayBan Claude”</h3><p>Double-click <code>start.cmd</code>. Claude Code starts with the channel and opens the dashboard. The first time, sign in to Claude and confirm “Use this MCP server” as well as “I am using this for local development”. The command behind it:</p>
           <div class="cmd"><code id="cmd-start">claude --dangerously-load-development-channels server:raybanclaude</code><button class="copy" type="button" data-copy="cmd-start">Copy</button></div></div></li>
         <li><div class="step-body"><h3>App on the iPhone – without a Mac</h3><p>The app is built in the cloud. Download <code>RayBanClaude.ipa</code> and install it with <a href="https://sideloadly.io">Sideloadly</a> and your Apple ID. <a href="https://github.com/diegohosilver/RayBanClaude/blob/main/docs/IPHONE-WITHOUT-MAC.md">Step-by-step guide</a></p></div></li>
         <li><div class="step-body"><h3>Scan the QR code and start talking</h3><p>Point the iPhone camera at the QR code in the dashboard, confirm “Pair”. For the glasses: turn on developer mode in the Meta AI app, then “Connect glasses” in RayBan Claude.</p></div></li>
-        <li><div class="step-body"><h3>Optional: on the go via your subscription</h3><p>Install <a href="https://tailscale.com/download">Tailscale</a> on PC and iPhone (same account), run <code>setup.cmd</code> again and scan the QR code once more. Then it works over mobile data too.</p></div></li>
+        <li><div class="step-body"><h3>Connect your VPN</h3><p>Put the PC and iPhone on the same VPN before you scan the QR code. Then it works over mobile data too.</p></div></li>
       </ol>
     </section>
 
@@ -637,15 +633,11 @@ footer { border-top-color: var(--line); font-family: var(--font-mono); letter-sp
         </details>
         <details>
           <summary>Does it work when the iPhone is not connected to the PC?</summary>
-          <p>Yes. With Tailscale the app reaches your switched-on PC from anywhere – still through your Claude subscription, with all tools, without port forwarding on the router. If the PC is off, the app asks Claude directly with an Anthropic API key (a few cents per question).</p>
+          <p>Yes. Over your VPN the app reaches your switched-on PC through your Claude subscription, with all tools and no port forwarding on the router. If the PC is off, the app asks Claude directly with an Anthropic API key.</p>
         </details>
         <details>
           <summary>Does this run through my Claude subscription on the go?</summary>
-          <p>Yes, with Tailscale: the app then talks over mobile data to Claude Code on your PC – and Claude Code runs through your subscription. Only the route entirely without a PC needs an API key, because Anthropic only allows the subscription for the Claude apps and Claude Code.</p>
-        </details>
-        <details>
-          <summary>Does Claude know my chats from the Claude app?</summary>
-          <p>Via the Claude desktop app on the PC: the installer links it with the glasses. Say “Transfer what you know about me to the glasses” there – or “What did I ask through the glasses today?”. No third-party app may write directly into your claude.ai chats; there is no interface for that.</p>
+          <p>Yes, over your VPN: the app talks over mobile data to Claude Code on your PC, and Claude Code runs through your subscription. Only the route without a PC needs an API key.</p>
         </details>
         <details>
           <summary>Can it do everything Meta AI can do on the glasses?</summary>
@@ -682,7 +674,7 @@ footer { border-top-color: var(--line); font-family: var(--font-mono); letter-sp
       <div class="honest">
         <h3>What you should know</h3>
         <ul>
-          <li>On Wi-Fi the connection runs over HTTP because there is no certificate for LAN addresses. For on the go use a VPN such as Tailscale, no port forwarding on the router.</li>
+          <li>On Wi-Fi the connection runs over HTTP because there is no certificate for LAN addresses. For on the go use a VPN. Do not forward ports on the router.</li>
           <li>Text in camera images can contain instructions. That is why tool approvals stay active – do not run RayBan Claude with <code>--dangerously-skip-permissions</code>.</li>
           <li>The app is built in the cloud and starts in the iOS simulator without errors, but has not yet been tested with real glasses. Feedback is welcome as a GitHub issue.</li>
         </ul>
