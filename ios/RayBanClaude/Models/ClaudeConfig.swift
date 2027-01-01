@@ -24,7 +24,7 @@ enum ConnectionMode: String, Codable, CaseIterable, Identifiable {
 
 struct ClaudeConfig: Codable, Equatable {
     var gatewayHost: String = ""
-    /// PC address for when you are away (Tailscale) – the app tries it when the home Wi-Fi is not available
+    /// PC address for when you are away (VPN) – the app tries it when the home Wi-Fi is not available
     var remoteHost: String = ""
     var gatewayPort: Int = ClaudeConfig.defaultPort
     var connectionMode: ConnectionMode = .channel
@@ -88,7 +88,9 @@ struct ClaudeConfig: Codable, Equatable {
     // MARK: - URLs (never force-unwrapped – invalid input must not crash)
 
     private func url(scheme: String, path: String) -> URL? {
-        let host = gatewayHost.trimmingCharacters(in: .whitespacesAndNewlines)
+        var host = gatewayHost.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Only the away address set: it counts on every network
+        if host.isEmpty { host = remoteHost.trimmingCharacters(in: .whitespacesAndNewlines) }
         guard !host.isEmpty, (1...65535).contains(gatewayPort) else { return nil }
         var comps = URLComponents()
         comps.scheme = scheme
@@ -113,7 +115,7 @@ struct ClaudeConfig: Codable, Equatable {
         return url(scheme: "http", path: path)
     }
 
-    /// The same settings, but with a different PC address (Wi-Fi or Tailscale)
+    /// The same settings, but with a different PC address (Wi-Fi or VPN)
     func using(host: String) -> ClaudeConfig {
         guard !host.isEmpty else { return self }
         var copy = self
@@ -121,7 +123,7 @@ struct ClaudeConfig: Codable, Equatable {
         return copy
     }
 
-    /// Is a second address (Tailscale) stored for when you are away?
+    /// Is a second address (VPN) stored for when you are away?
     var hasRemoteHost: Bool {
         let remote = remoteHost.trimmingCharacters(in: .whitespacesAndNewlines)
         return !remote.isEmpty && remote != gatewayHost.trimmingCharacters(in: .whitespacesAndNewlines)

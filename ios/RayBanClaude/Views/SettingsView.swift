@@ -83,7 +83,7 @@ struct SettingsView: View {
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
                 }
-                LabeledContent("Away (Tailscale)") {
+                LabeledContent("Away (VPN)") {
                     TextField("100.x.y.z – optional", text: $viewModel.config.remoteHost)
                         .multilineTextAlignment(.trailing)
                         .textInputAutocapitalization(.never)
@@ -129,13 +129,13 @@ struct SettingsView: View {
 
     private var connectionDetail: String {
         guard viewModel.isConnected else { return "Scan the QR code or enter the details" }
-        return viewModel.viaTailscale ? "Away via Tailscale – runs on your Claude subscription" : "PC reachable, token valid"
+        return viewModel.viaTailscale ? "Away via VPN, on your Claude subscription" : "PC reachable, token valid"
     }
 
     private var connectionFooter: String {
         switch viewModel.config.connectionMode {
         case .channel:
-            return "Easiest way: double-click start.cmd on the PC and scan the QR code in the dashboard with the iPhone camera. Free with your Claude subscription, all PC tools available. Away from home: install Tailscale (free) on the PC and iPhone and pair again – then the app reaches your PC at home over mobile data too, still on your subscription."
+            return "Easiest way: double-click start.cmd on the PC and scan the QR code in the dashboard with the iPhone camera. Free with your Claude subscription, all PC tools available. Away from home: put the PC and iPhone on the same VPN and pair again – then the app reaches your PC at home over mobile data too, still on your subscription."
         case .gateway:
             return "Gateway mode: standalone server on the PC with an Anthropic API key (pay per request). The token is shown in the server window at startup."
         case .direct:
@@ -176,7 +176,7 @@ struct SettingsView: View {
         } header: {
             HUDLabel("No PC (on the go)")
         } footer: {
-            Text("Costs per question – with Claude Opus 5.5 usually 1–3 cents, Sonnet about half, Haiku a fraction; each web search about 1 cent. Your Claude subscription does not apply here – on the go it only works through your subscription with Tailscale (see above). PC tools (email, files) are not available without the PC – timers, calls, navigation and photos are. The key is stored only in this iPhone's Keychain.")
+            Text("Costs per question – with Claude Opus 5.5 usually 1–3 cents, Sonnet about half, Haiku a fraction; each web search about 1 cent. Your Claude subscription does not apply here – on the go it only works through your subscription over a VPN (see above). PC tools (email, files) are not available without the PC – timers, calls, navigation and photos are. The key is stored only in this iPhone's Keychain.")
         }
     }
 
@@ -356,7 +356,7 @@ struct SettingsView: View {
             HUDLabel("Language & Voice")
         } footer: {
             Text((viewModel.config.wakeWordEnabled
-                  ? "With the wake word the app listens hands-free – like Meta AI, even with the iPhone locked in your pocket (the orange microphone dot then appears at the top right). Say \"Hey Claude\" or \"Claudi\" and then your question. Recognition runs only on the iPhone. "
+                  ? "With the wake word the app listens hands-free – like Meta AI, even with the iPhone locked in your pocket (the orange microphone dot then appears at the top right). Say \"Hey Claude\" or \"Claudi\" and then your question. Recognition runs on the iPhone when the language supports it, otherwise through Apple's speech service. "
                   : "")
                  + (viewModel.config.connectionMode == .channel
                  ? "The default is the free iPhone voice. You set an ElevenLabs voice in the PC dashboard. Tip: under iOS Settings → Accessibility → Spoken Content → Voices, download a \"Premium\" voice – it sounds much more natural."

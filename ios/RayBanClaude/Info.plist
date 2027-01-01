@@ -27,7 +27,7 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>RayBan Claude needs the microphone so you can talk to Claude by voice.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>RayBan Claude converts your speech to text on the iPhone.</string>
+	<string>RayBan Claude converts your speech to text, on the iPhone when the language supports it and otherwise with Apple's speech service.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
 	<string>For “Remind me tomorrow at 9 to …”, RayBan Claude creates entries in your Reminders app.</string>
 	<key>NSRemindersUsageDescription</key>

@@ -38,12 +38,13 @@ final class SessionViewModel: ObservableObject {
             guard config != oldValue else { return }
             applyConfig()
             config.save()
-            if config.wakeWordEnabled != oldValue.wakeWordEnabled, state == .idle || state == .standby { goIdle() }
+            if config.wakeWordEnabled != oldValue.wakeWordEnabled,
+               state == .idle || state == .standby || (state == .disconnected && pcSessionStarted) { goIdle() }
             if config.memoryEnabled != oldValue.memoryEnabled { syncMemory() }
         }
     }
 
-    /// Connected via Tailscale (away) instead of the home Wi-Fi
+    /// Connected via the VPN address (away) instead of the home Wi-Fi
     @Published private(set) var viaTailscale = false
 
     @Published var activeFrameSource: FrameSourceType = .iPhone {
@@ -79,6 +80,10 @@ final class SessionViewModel: ObservableObject {
     private let lastPhotoValidity: TimeInterval = 120
     /// Route of the question currently being processed
     private var processingRoute: Route = .none
+    /// Set once the PC has connected; cleared only by `disconnect()`
+    private var pcSessionStarted = false
+    /// Approval that was already asked a second time after an unclear answer
+    private var repeatedPermissionId: String?
 
     /// Without a delivery confirmation, a message counts as lost after this time
     private let ackTimeout: UInt64 = 10_000_000_000
@@ -235,8 +240,13 @@ final class SessionViewModel: ObservableObject {
             pendingPermission = nil
             if route == .direct {
                 activateDirect()
-            } else if state != .disconnected {
-                speechManager.releaseMicrophone()
+            } else if !mayListen {
+                if state != .disconnected {
+                    speechManager.releaseMicrophone()
+                    state = .disconnected
+                }
+            } else if state == .idle || state == .standby {
+                // PC lost: show it, but keep the wake word running, since iOS may not let recording restart in the background
                 state = .disconnected
             }
         }
@@ -245,10 +255,12 @@ final class SessionViewModel: ObservableObject {
     private func setupBridgeCallbacks() {
         bridge.onConnected = { [weak self] in
             guard let self else { return }
+            self.pcSessionStarted = true
             try? AudioSessionManager.shared.configureForVoiceChat()
             self.syncMemory() // Claude on the PC gets the memory list with the first message
             if !self.activeSource.isRunning { self.startActiveFrameSource() }
-            self.goIdle()
+            // A reconnect must not cut off a question that is being spoken right now.
+            if self.speechManager.listenMode != .command { self.goIdle() }
         }
         bridge.onMemory = { [weak self] op, items in self?.applyMemoryFromPC(op: op, items: items) }
         bridge.onReply = { [weak self] reply in self?.handleReply(reply) }
@@ -331,6 +343,9 @@ final class SessionViewModel: ObservableObject {
     /// Can a question be asked right now (PC or direct)?
     var canTalk: Bool { route != .none }
 
+    /// May the microphone stay on? Also while a lost PC connection is being re-established.
+    private var mayListen: Bool { canTalk || (pcSessionStarted && config.connectionMode.usesPC) }
+
     /// Resting state without active recording: with wake word "Say Hey Claude", otherwise "Ready"
     private var restingState: SessionState {
         guard canTalk else { return .disconnected }
@@ -340,7 +355,7 @@ final class SessionViewModel: ObservableObject {
     /// Back to the resting state – with the wake word, the app listens for "Hey Claude" again.
     func goIdle() {
         guard !speechManager.isSpeaking else { return }
-        if canTalk && config.wakeWordEnabled {
+        if mayListen && config.wakeWordEnabled {
             speechManager.enterStandby()
         } else {
             speechManager.releaseMicrophone() // without the wake word nobody needs the microphone
@@ -365,7 +380,7 @@ final class SessionViewModel: ObservableObject {
             Task { await phoneActions.refreshTimers() }
             // If the glasses were released before suspending, the gestures come back now
             if activeFrameSource == .rayBan, canTalk { rayBanManager.restoreGestureSession() }
-            if !speechManager.isSpeaking, !speechManager.isListening, state != .disconnected { goIdle() }
+            if !speechManager.isSpeaking, !speechManager.isListening, state != .disconnected || pcSessionStarted { goIdle() }
         default:
             break
         }
@@ -391,10 +406,12 @@ final class SessionViewModel: ObservableObject {
     /// Get going without a PC: start the camera and listen for the wake word
     private func activateDirect() {
         if !activeSource.isRunning { startActiveFrameSource() }
-        if state == .disconnected || state == .idle || state == .standby { goIdle() }
+        // Reconnect attempts repeatedly end up here. Do not restart a running wake word recognition.
+        if state == .disconnected || state == .idle || (state == .standby && !speechManager.isListening) { goIdle() }
     }
 
     func disconnect() {
+        pcSessionStarted = false
         speechManager.releaseMicrophone()
         speechManager.stopSpeaking()
         cameraManager.stop()
@@ -438,7 +455,7 @@ final class SessionViewModel: ObservableObject {
         config = updated
         notice = pairing.remote == nil
             ? "Paired with \(pairing.host)"
-            : "Paired – via Wi-Fi at home, via Tailscale when away"
+            : "Paired. Wi-Fi at home, VPN when away."
         Task { await connect() }
     }
 
@@ -535,7 +552,7 @@ final class SessionViewModel: ObservableObject {
     /// capture button → photo and "What do you see?", back → cancel.
     private func handleGlassesGesture(_ gesture: GlassesGesture) {
         guard activeFrameSource == .rayBan else { return }
-        guard canTalk else {
+        guard mayListen else {
             notice = "Not connected – pair with the PC or set up \"No PC\""
             return
         }
@@ -564,10 +581,18 @@ final class SessionViewModel: ObservableObject {
 
     private func handleUserSpeech(_ text: String) async {
         // Open approval or follow-up question? Then "yes"/"no" is the answer to it.
-        if let request = pendingPermission, let allow = Self.interpretYesNo(text) {
-            await answerPermission(request, allow: allow)
-            goIdle()
-            return
+        if let request = pendingPermission {
+            if let allow = Self.interpretYesNo(text) {
+                await answerPermission(request, allow: allow)
+                goIdle()
+                return
+            }
+            // Unclear answer: ask once more
+            if repeatedPermissionId != request.id {
+                repeatedPermissionId = request.id
+                askPermission(request)
+                return
+            }
         }
         if let confirmation = phoneActions.confirmation, confirmation.options.count == 1, let yes = Self.interpretYesNo(text) {
             if yes { confirmAction(confirmation.options[0]) } else { dismissAction() }
@@ -582,7 +607,11 @@ final class SessionViewModel: ObservableObject {
         // This used to be "guard isConnected" – that completely blocked the no-PC (direct) route
         let currentRoute = route
         guard currentRoute != .none else {
-            errorMessage = "Not connected – pair with the PC or set up \"No PC\""
+            if pcSessionStarted && config.connectionMode.usesPC {
+                reportPCUnreachable()
+            } else {
+                errorMessage = "Not connected – pair with the PC or set up \"No PC\""
+            }
             return
         }
 
@@ -610,6 +639,13 @@ final class SessionViewModel: ObservableObject {
         } else {
             await sendViaGateway(text: text, image: image)
         }
+    }
+
+    /// Spoken while the PC is away: the question is dropped (not queued) and a reconnect starts
+    private func reportPCUnreachable() {
+        currentTranscription = ""
+        if bridge.state != .connecting { Task { await bridge.connect() } }
+        speak("The PC is not reachable. Trying to reconnect.", audioPath: nil) // afterwards: back to the wake word
     }
 
     /// Photo for a question: iPhone viewfinder → current frame; glasses → briefly turn the camera on, take a photo, turn it off again
@@ -864,7 +900,11 @@ final class SessionViewModel: ObservableObject {
     private func handlePermissionRequest(_ request: PermissionRequest) {
         pendingPermission = request
         UINotificationFeedbackGenerator().notificationOccurred(.warning)
-        // Hands-free: read the question aloud, then answer with "yes"/"no"
+        askPermission(request)
+    }
+
+    /// Hands-free: read the question aloud, then answer with "yes"/"no"
+    private func askPermission(_ request: PermissionRequest) {
         let question = "Claude wants to run \(request.toolName). \(request.description). Allow?"
         speak(question, audioPath: nil)
     }
@@ -879,18 +919,22 @@ final class SessionViewModel: ObservableObject {
         }
     }
 
-    private static let yesWords = ["ja", "jawohl", "jo", "erlauben", "erlaube", "okay", "ok", "klar", "mach", "yes", "gerne", "anrufen", "senden", "los", "yeah", "yep", "sure", "allow", "approve", "go", "call", "send", "please", "sí", "si", "dale", "claro", "listo", "permitir", "permito", "aprobar", "llamar", "enviar", "manda", "mandá", "vale", "adelante", "bueno"]
-    private static let noWords = ["nein", "nö", "ne", "nicht", "ablehnen", "lehne", "stopp", "stop", "no", "abbrechen", "nope", "deny", "reject", "cancel", "never", "nop", "nunca", "cancelar", "cancela", "cancelá", "rechazar", "rechaza", "detente", "basta"]
+    /// Words that approve when the answer starts with them ("yes, allow it")
+    private static let yesStarts: Set<String> = ["yes", "yeah", "yep", "sure", "allow", "approve", "ja", "jawohl", "erlauben", "erlaube", "sí", "permitir", "permito", "aprobar"]
+    /// Approve only as the whole answer. They start too many ordinary sentences ("call Mom", "go to …")
+    private static let yesAlone: Set<String> = ["jo", "okay", "ok", "klar", "mach", "gerne", "anrufen", "senden", "los", "go", "go ahead", "call", "send", "please", "si", "dale", "claro", "listo", "llamar", "enviar", "manda", "mandá", "vale", "adelante", "bueno"]
+    private static let noWords: Set<String> = ["nein", "nö", "ne", "nicht", "ablehnen", "lehne", "stopp", "stop", "no", "abbrechen", "nope", "deny", "reject", "cancel", "never", "nop", "nunca", "cancelar", "cancela", "cancelá", "rechazar", "rechaza", "detente", "basta"]
 
-    /// Read "yes"/"no" from a spoken answer (nil = unclear)
+    /// Read "yes"/"no" from a spoken answer (nil = unclear). Only the start of the answer counts.
     static func interpretYesNo(_ text: String) -> Bool? {
         let words = text.lowercased()
             .components(separatedBy: CharacterSet.alphanumerics.inverted)
             .filter { !$0.isEmpty }
-        let saysNo = words.contains { noWords.contains($0) }
-        let saysYes = words.contains { yesWords.contains($0) }
-        if saysNo { return false } // when in doubt, deny
-        return saysYes ? true : nil
+        guard let first = words.first else { return nil }
+        if noWords.contains(first) { return false } // deny is checked first
+        // "yes … no, don't" is not a clear yes
+        guard !words.contains(where: { noWords.contains($0) }) else { return nil }
+        return yesStarts.contains(first) || yesAlone.contains(words.joined(separator: " ")) ? true : nil
     }
 
     // MARK: - History

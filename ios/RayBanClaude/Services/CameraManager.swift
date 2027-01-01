@@ -42,6 +42,9 @@ final class CameraManager: NSObject, ObservableObject, FrameSource {
     private nonisolated let sessionQueue = DispatchQueue(label: "camera.session")
     private nonisolated let processor = FrameProcessor()
     private var isConfigured = false
+    private var latestFrameDate: Date = .distantPast
+    /// Older frames are never sent (with the phone locked the camera delivers nothing new)
+    private let maxFrameAge: TimeInterval = 3
 
     private var lastCodeValue: String?
     private var lastCodeTime: Date = .distantPast
@@ -77,16 +80,24 @@ final class CameraManager: NSObject, ObservableObject, FrameSource {
             if captureSession.isRunning { captureSession.stopRunning() }
         }
         isRunning = false
+        latestFrame = nil
         connectionStatus = .disconnected
     }
 
+    /// Hands out each frame once, and only while it is fresh
     func consumeFrame() -> Data? {
-        latestFrame
+        defer { latestFrame = nil }
+        guard isRunning, Date().timeIntervalSince(latestFrameDate) <= maxFrameAge else { return nil }
+        return latestFrame
     }
 
     func capturePhoto() async -> Data? {
-        guard isRunning else { return latestFrame }
-        return await processor.nextFrame(quality: 0.92) ?? latestFrame
+        guard isRunning else { return nil }
+        if let frame = await processor.nextFrame(quality: 0.92) {
+            latestFrame = nil
+            return frame
+        }
+        return consumeFrame()
     }
 
     /// The iPhone camera runs as a viewfinder anyway while the app is open
@@ -122,6 +133,7 @@ final class CameraManager: NSObject, ObservableObject, FrameSource {
         processor.onFrame = { [weak self] jpeg in
             Task { @MainActor [weak self] in
                 self?.latestFrame = jpeg
+                self?.latestFrameDate = Date()
                 self?.frameCount += 1
             }
         }

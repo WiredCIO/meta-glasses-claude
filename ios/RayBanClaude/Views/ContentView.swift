@@ -532,7 +532,7 @@ struct ContentView: View {
             haptic(viewModel.state == .speaking ? .rigid : .medium)
             if viewModel.state == .speaking {
                 viewModel.interruptSpeaking()
-            } else if viewModel.canTalk {
+            } else if viewModel.canTalk || viewModel.state == .listening {
                 viewModel.toggleListening()
             } else {
                 Task { await viewModel.connect() }
@@ -670,7 +670,7 @@ struct ContentView: View {
 
     private var routeAccessibility: String {
         switch viewModel.route {
-        case .pc: return viewModel.viaTailscale ? "Connected to the PC via Tailscale while away" : "Connected to the PC"
+        case .pc: return viewModel.viaTailscale ? "Connected to the PC via VPN while away" : "Connected to the PC"
         case .direct: return "No PC, connected directly to Claude"
         case .none: return "Not connected"
         }

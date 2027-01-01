@@ -3,7 +3,7 @@ import Foundation
 /// Pairing data from the QR code in the PC dashboard:
 /// `raybanclaude://pair?host=192.168.1.20&port=18790&token=…&remote=100.101.102.103`
 ///
-/// `remote` (optional) is the PC's Tailscale address – through it the app reaches
+/// `remote` (optional) is the PC's VPN address – through it the app reaches
 /// the PC while you are away too, so it keeps using the Claude subscription instead of an API key.
 ///
 /// Always confirmed before it is applied – otherwise a foreign QR code could silently
@@ -12,7 +12,7 @@ struct PairingRequest: Identifiable, Equatable {
     let host: String
     let port: Int
     let token: String
-    /// Address for when you are away (Tailscale), if the PC has one
+    /// Address for when you are away (VPN), if the PC has one
     let remote: String?
 
     var id: String { "\(host):\(port)" }

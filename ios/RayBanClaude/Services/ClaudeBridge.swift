@@ -5,8 +5,8 @@ import Network
 /// - Channel mode: WebSocket to the Claude Code session (all MCP tools and skills, free with a subscription)
 /// - Gateway mode: REST to the standalone gateway server (Anthropic API key)
 ///
-/// The PC can have two addresses: the one on the home Wi-Fi and – for on the go – its Tailscale address.
-/// The app tries them in order (without Wi-Fi, only Tailscale) and sticks with the one that responds.
+/// The PC can have two addresses: the one on the home Wi-Fi and – for on the go – its VPN address.
+/// The app tries them in order (without Wi-Fi, only the VPN address) and sticks with the one that responds.
 @MainActor
 final class ClaudeBridge: NSObject, ObservableObject {
     enum ConnectionState: Equatable {
@@ -17,7 +17,7 @@ final class ClaudeBridge: NSObject, ObservableObject {
     }
 
     @Published private(set) var state: ConnectionState = .disconnected
-    /// Connected via the on-the-go address (Tailscale) instead of the home Wi-Fi
+    /// Connected via the on-the-go address (VPN) instead of the home Wi-Fi
     @Published private(set) var isRemote = false
     var isConnected: Bool { state == .connected }
 
@@ -56,13 +56,14 @@ final class ClaudeBridge: NSObject, ObservableObject {
     /// Set on 401/429 – then do not reconnect endlessly, leave the message in place
     private var authFailure: String?
     private var pingTimer: Timer?
-    private let maxReconnectAttempts = 8
+    /// Longest pause between two reconnect attempts (seconds)
+    private let maxReconnectDelay: TimeInterval = 30
 
     /// Address currently being connected to or connected with
     private var activeHost = ""
     /// Addresses of the current round not yet tried
     private var hostQueue: [String] = []
-    /// Does the iPhone currently have Wi-Fi (or a cable)? Without Wi-Fi the PC at home is only reachable via Tailscale.
+    /// Does the iPhone currently have Wi-Fi (or a cable)? Without Wi-Fi the PC at home is only reachable via the VPN.
     private var onLocalNetwork = true
     private var networkReachable = true
     private let pathMonitor = NWPathMonitor()
@@ -82,21 +83,23 @@ final class ClaudeBridge: NSObject, ObservableObject {
     /// Settings with the address currently in use
     private var activeConfig: ClaudeConfig { config.using(host: activeHost) }
 
-    /// Order of addresses: at home Wi-Fi first, then Tailscale; on mobile data only Tailscale.
+    /// Order of addresses: at home Wi-Fi first, then VPN; on mobile data only VPN.
     private var candidateHosts: [String] {
         let lan = config.gatewayHost.trimmingCharacters(in: .whitespacesAndNewlines)
         let remote = config.remoteHost.trimmingCharacters(in: .whitespacesAndNewlines)
         guard config.hasRemoteHost else { return [lan] }
+        if lan.isEmpty { return [remote] } // only one address set: use it on every network
         return onLocalNetwork ? [lan, remote] : [remote]
     }
 
-    /// Network changed (Wi-Fi ↔ mobile data, Tailscale on): retry a connection that was given up.
+    /// Network changed (Wi-Fi ↔ mobile data, VPN on): retry a connection that was given up.
     private func networkChanged(local: Bool, reachable: Bool) {
         let changed = local != onLocalNetwork || reachable != networkReachable
         onLocalNetwork = local
         networkReachable = reachable
         guard changed, reachable, !isManualDisconnect, authFailure == nil, config.connectionMode.usesPC else { return }
-        // Wi-Fi gone but still connected via the home address → the connection is dead: go straight to Tailscale
+        reconnectAttempts = 0 // new network: start the backoff over
+        // Wi-Fi gone but still connected via the home address → the connection is dead: go straight to the VPN address
         if state == .connected, !isRemote, !local, config.hasRemoteHost, config.connectionMode == .channel {
             closeSocket()
             hostQueue.removeAll()
@@ -105,7 +108,6 @@ final class ClaudeBridge: NSObject, ObservableObject {
             return
         }
         guard case .failed = state else { return }
-        reconnectAttempts = 0
         reconnectWork?.cancel()
         reconnectWork = nil
         hostQueue.removeAll()
@@ -127,6 +129,8 @@ final class ClaudeBridge: NSObject, ObservableObject {
     func connect() async {
         isManualDisconnect = false
         reconnectAttempts = 0
+        reconnectWork?.cancel() // a pending retry would tear down this new attempt
+        reconnectWork = nil
         hostQueue.removeAll()
         switch config.connectionMode {
         case .channel: openWebSocket()
@@ -305,7 +309,7 @@ final class ClaudeBridge: NSObject, ObservableObject {
             return
         }
         guard state != .disconnected else { return }
-        // PC not reachable at this address → immediately try the next one (e.g. Tailscale)
+        // PC not reachable at this address → immediately try the next one (e.g. the VPN address)
         if wasConnecting, !hostQueue.isEmpty, !isManualDisconnect {
             openWebSocket()
             return
@@ -318,22 +322,19 @@ final class ClaudeBridge: NSObject, ObservableObject {
     }
 
     private var unreachableMessage: String {
-        if config.hasRemoteHost { return "PC not reachable – is it running, and is Tailscale on on the iPhone?" }
+        if config.hasRemoteHost { return "PC not reachable. Is it running, and is the VPN on?" }
         return onLocalNetwork
             ? "PC not reachable – is Claude Code running with the channel?"
-            : "On the go without Tailscale the PC is not reachable – see Settings"
+            : "Away from home the PC needs a VPN address. See Settings."
     }
 
     /// Exponential backoff; the counter used to be reset on every attempt
     /// and two paths triggered reconnects in parallel.
     private func scheduleReconnect() {
         guard !isManualDisconnect, authFailure == nil, config.connectionMode == .channel, reconnectWork == nil else { return }
-        guard reconnectAttempts < maxReconnectAttempts else {
-            state = .failed(unreachableMessage) // A network change starts a new attempt
-            return
-        }
+        // No attempt limit: it only stops on `disconnect()` or a rejected token
         reconnectAttempts += 1
-        let delay = min(pow(2.0, Double(reconnectAttempts - 1)), 30.0)
+        let delay = min(pow(2.0, Double(reconnectAttempts - 1)), maxReconnectDelay)
         let work = DispatchWorkItem { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
