@@ -1,41 +1,58 @@
 ﻿<#
-  RayBan Claude – open the Windows firewall (needs administrator rights)
+  RayBan Claude: Windows firewall rules (needs an administrator PowerShell)
 
-  Opens port 18790 ONLY on the private network (home Wi-Fi) and – if Tailscale is installed –
-  ONLY on the Tailscale adapter for devices from your own tailnet (100.64.0.0/10).
-  With -Remove both rules are removed again (uninstall).
+  Default: one inbound TCP rule for the port, only on the VPN adapter and only from the VPN address range.
+  -Lan     also allows the local subnet on private networks. The channel server then needs
+           RAYBANCLAUDE_ALLOW_FROM=lan.
+  -Remove  deletes the rules, including the ones earlier versions created.
 #>
 param(
     [switch]$Remove,
-    [int]$Port = 18790
+    [ValidateRange(1, 65535)][int]$Port = 18790,
+    [string]$InterfaceAlias = 'CloudflareWARP',
+    [string[]]$RemoteAddress = @('100.96.0.0/12'),
+    [switch]$Lan
 )
 $ErrorActionPreference = 'Stop'
-$Lan = 'RayBan Claude'
-$Tailnet = 'RayBan Claude (Tailscale)'
+$VpnRule = 'RayBan Claude (VPN)'
+$LanRule = 'RayBan Claude (LAN)'
+$LegacyRules = @('RayBan Claude', 'RayBan Claude (Tailscale)')
 
-function Test-Rule($name) { [bool](Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue) }
+function Remove-Rule($name) {
+    Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+}
+
+$principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    Write-Host "Not elevated. Open PowerShell with 'Run as administrator' and run this script again." -ForegroundColor Red
+    exit 1
+}
 
 try {
     if ($Remove) {
-        foreach ($name in @($Lan, $Tailnet)) {
-            if (Test-Rule $name) { Remove-NetFirewallRule -DisplayName $name }
-        }
-        Write-Host "  ✓ RayBan Claude firewall rules removed" -ForegroundColor Green
+        foreach ($name in @($VpnRule, $LanRule) + $LegacyRules) { Remove-Rule $name }
+        Write-Host "RayBan Claude firewall rules removed." -ForegroundColor Green
         exit 0
     }
-    if (-not (Test-Rule $Lan)) {
-        New-NetFirewallRule -DisplayName $Lan -Direction Inbound -Protocol TCP -LocalPort $Port -Profile Private -Action Allow | Out-Null
+    if (-not (Get-NetAdapter -Name $InterfaceAlias -ErrorAction SilentlyContinue)) {
+        Write-Host "Network adapter '$InterfaceAlias' not found. Connect the VPN, or pass -InterfaceAlias with a name from Get-NetAdapter." -ForegroundColor Red
+        exit 1
     }
-    Write-Host "  ✓ Home Wi-Fi: port $Port open on the private network" -ForegroundColor Green
-    if (Get-NetAdapter -Name 'Tailscale' -ErrorAction SilentlyContinue) {
-        if (-not (Test-Rule $Tailnet)) {
-            New-NetFirewallRule -DisplayName $Tailnet -Direction Inbound -Protocol TCP -LocalPort $Port `
-                -InterfaceAlias 'Tailscale' -RemoteAddress 100.64.0.0/10 -Action Allow | Out-Null
-        }
-        Write-Host "  ✓ On the go: port $Port open for your Tailscale devices" -ForegroundColor Green
+    # Replace the rule so that changed parameters take effect
+    Remove-Rule $VpnRule
+    New-NetFirewallRule -DisplayName $VpnRule -Direction Inbound -Protocol TCP -LocalPort $Port `
+        -InterfaceAlias $InterfaceAlias -RemoteAddress $RemoteAddress -Profile Any -Action Allow | Out-Null
+    Write-Host "Port $Port open on '$InterfaceAlias' for $($RemoteAddress -join ', ')." -ForegroundColor Green
+    if ($Lan) {
+        Remove-Rule $LanRule
+        New-NetFirewallRule -DisplayName $LanRule -Direction Inbound -Protocol TCP -LocalPort $Port `
+            -RemoteAddress LocalSubnet -Profile Private -Action Allow | Out-Null
+        Write-Host "Port $Port open for the local subnet on private networks." -ForegroundColor Green
+    }
+    if (Get-NetFirewallRule -DisplayName $LegacyRules -ErrorAction SilentlyContinue) {
+        Write-Host "Rules from an earlier version still exist. Run with -Remove, then run this script again." -ForegroundColor Yellow
     }
 } catch {
-    Write-Host "  ! Could not set up the firewall: $($_.Exception.Message)" -ForegroundColor Yellow
-    Start-Sleep -Seconds 6
+    Write-Host "Could not set up the firewall: $($_.Exception.Message)" -ForegroundColor Red
     exit 1
 }

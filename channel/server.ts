@@ -17,7 +17,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import type { CallToolResult, Notification } from '@modelcontextprotocol/sdk/types.js'
 import {
-  chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync,
+  chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync,
 } from 'fs'
 import { platform } from 'os'
 import { basename, extname, join } from 'path'
@@ -26,7 +26,10 @@ import type { Server as BunServer, ServerWebSocket } from 'bun'
 import { renderSVG } from 'uqr'
 import * as C from './lib/constants.ts'
 import * as RX from './lib/patterns.ts'
-import { findTailscaleIp, listLanIps, isLocalRequest } from './lib/network.ts'
+import {
+  allowsLan, findOverlayIp, isAllowedSource, isLocalRequest, listLanIps, pairingHosts, parseAllowFrom,
+} from './lib/network.ts'
+import { isInsideRoots, isLocalAbsolutePath, parseAttachRoots } from './lib/attachments.ts'
 import {
   addFact, cleanMemoryItems, forgetFact, loadMemoryFile, MEMORY_TOOLS, memoryBlock, memoryKey, saveMemoryFile, takeQueuedMemory,
 } from './lib/memory.ts'
@@ -114,6 +117,11 @@ readEnvFile().forEach((value, key) => {
 })
 
 const PORT = parsePort(process.env.RAYBANCLAUDE_PORT, C.DEFAULT_PORT)
+const ALLOW_FROM = parseAllowFrom(process.env.RAYBANCLAUDE_ALLOW_FROM)
+const LAN_ALLOWED = allowsLan(ALLOW_FROM)
+/** Folders the reply tool may attach files from */
+const ATTACH_ROOTS = [INBOX_DIR, OUTBOX_DIR, ...parseAttachRoots(process.env.RAYBANCLAUDE_ATTACH_ROOTS, IS_WINDOWS)]
+const NO_ADDRESS = 'No reachable address found. Connect this PC to your VPN, or set RAYBANCLAUDE_ALLOW_FROM=lan to allow the local network, then restart Claude Code.'
 const tts = {
   key: process.env.ELEVENLABS_API_KEY ?? '',
   voice: process.env.ELEVENLABS_VOICE_ID ?? C.ELEVENLABS_DEFAULT_VOICE,
@@ -173,7 +181,7 @@ setInterval(() => {
 // ── HTTP helpers ────────────────────────────────────────────────────────────
 // The server runs over HTTP on the local Wi-Fi. HTTPS/HSTS is not possible here
 // (no certificate for LAN IPs) – access is protected by a token instead.
-// For access on the go: Tailscale/VPN instead of port forwarding on the router.
+// For access on the go: use a VPN. Do not forward ports on the router.
 const CSP_API = "default-src 'none'; frame-ancestors 'none'"
 const CSP_PAGE = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
@@ -356,6 +364,28 @@ async function generateTTS(text: string): Promise<string | undefined> {
   }
 }
 
+function requireAttachType(path: string): string {
+  const ext = extname(path).toLowerCase()
+  if (!ATTACH_EXT.has(ext)) throw new Error(`File type ${ext || '(no extension)'} is not allowed as an attachment`)
+  return ext
+}
+
+/** Resolves symlinks in a root. A root that does not exist yet stays as written. */
+function realRoot(root: string): string {
+  return existsSync(root) ? realpathSync(root) : root
+}
+
+/** Real path of an attachment, only if it lies inside an allowed folder. */
+function resolveAttachment(path: string): string {
+  // Refused before any filesystem call: a UNC path alone would contact a remote server
+  if (!isLocalAbsolutePath(path, IS_WINDOWS)) throw new Error('Attachment paths must be absolute local paths (no UNC or device paths)')
+  const real = realpathSync(path)
+  if (!isInsideRoots(real, ATTACH_ROOTS.map(realRoot), IS_WINDOWS)) {
+    throw new Error(`${basename(path)} is outside the allowed folders. Copy it to ${OUTBOX_DIR} and attach that copy.`)
+  }
+  return real
+}
+
 /** Copies files attached by Claude into the outbox and returns URLs for the app. */
 function stageAttachments(paths: unknown): readonly Attachment[] {
   if (!Array.isArray(paths)) return []
@@ -363,14 +393,15 @@ function stageAttachments(paths: unknown): readonly Attachment[] {
     .slice(0, C.MAX_ATTACHMENTS)
     .filter((p): p is string => typeof p === 'string' && !!p)
     .map(p => {
-      const ext = extname(p).toLowerCase()
-      if (!ATTACH_EXT.has(ext)) throw new Error(`File type ${ext || '(no extension)'} is not allowed as an attachment`)
-      const st = statSync(p)
+      const ext = requireAttachType(p)
+      const real = resolveAttachment(p)
+      requireAttachType(real) // a link must not disguise another file type
+      const st = statSync(real)
       if (!st.isFile()) throw new Error(`${basename(p)} is not a file`)
       if (st.size > C.MAX_ATTACHMENT_BYTES) throw new Error(`${basename(p)} is larger than ${C.MAX_ATTACHMENT_MB} MB`)
       mkdirSync(OUTBOX_DIR, { recursive: true })
       const name = `${Date.now()}-${randomBytes(C.RANDOM_SUFFIX_BYTES).toString('hex')}${ext}`
-      copyFileSync(p, join(OUTBOX_DIR, name))
+      copyFileSync(real, join(OUTBOX_DIR, name))
       return { name: basename(p), url: `/files/${name}` }
     })
 }
@@ -435,7 +466,7 @@ const TOOLS = [
       properties: {
         text: { type: 'string', description: 'Reply text (spoken aloud – keep it short, no Markdown)' },
         reply_to: { type: 'string', description: 'message_id this answers' },
-        files: { type: 'array', items: { type: 'string' }, description: 'Absolute paths of files to attach (images, PDF, text, audio; max 5)' },
+        files: { type: 'array', items: { type: 'string' }, description: `Absolute paths of files to attach (images, PDF, text, audio; max 5). Copy each file into ${OUTBOX_DIR} first and attach that copy: files outside the allowed folders are rejected.` },
       },
       required: ['text'],
     },
@@ -643,7 +674,7 @@ function pendingMemoryBlock(): string {
   return memoryBlock(memory.items)
 }
 
-/** Record the conversation history on the PC (for the Claude app: brille_verlauf) */
+/** Record the conversation history on the PC */
 function saveHistory(speaker: 'du' | 'claude', text: string, note = ''): void {
   if (process.env.RAYBANCLAUDE_VERLAUF === DISABLED) return // history disabled (.env)
   try {
@@ -707,16 +738,17 @@ function buildInbound(get: (key: string) => unknown, image: Inbound['image']): I
 }
 
 /**
- * Pairing link for the app. If Tailscale is running, its address is added as `remote`
- * – the app then uses Wi-Fi at home and Tailscale automatically on the go.
+ * Pairing link for the app. With LAN access the app gets the home address as `host` and the
+ * VPN address as `remote`. Without it, the VPN address is the only `host`.
  */
-function pairingUrl(host: string): string {
-  const remote = findTailscaleIp()
+function pairingUrl(requested: string): string {
+  const hosts = pairingHosts(requested, findOverlayIp(), LAN_ALLOWED)
+  if (!hosts) throw new HttpError(C.HTTP_NOT_FOUND, NO_ADDRESS)
   const q = new URLSearchParams({
-    host,
+    host: hosts.host,
     port: String(PORT),
     token: CHANNEL_TOKEN,
-    ...(remote && remote !== host ? { remote } : {}),
+    ...(hosts.remote ? { remote: hosts.remote } : {}),
   })
   return `raybanclaude://pair?${q.toString()}`
 }
@@ -890,7 +922,7 @@ const ROUTES: Readonly<Record<string, Route>> = {
   'GET /api/local': {
     access: 'local',
     handle: () => json({
-      token: CHANNEL_TOKEN, port: PORT, ips: listLanIps(), tailscale: findTailscaleIp() ?? null,
+      token: CHANNEL_TOKEN, port: PORT, ips: listLanIps(), overlay: findOverlayIp() ?? null, lanAllowed: LAN_ALLOWED,
       platform: PLATFORM, version: C.VERSION, imessage: IS_MAC,
     }),
   },
@@ -917,6 +949,9 @@ const FILE_ROUTE: Route = { access: 'token', handle: handleFile }
 async function handle(req: Request, server: BunServer<WsData>): Promise<Response | undefined> {
   const url = new URL(req.url)
   const ctx: Ctx = { req, url, server, ip: server.requestIP(req)?.address ?? 'unknown' }
+
+  // Source address allowlist, before any route, token check or upgrade
+  if (!isAllowedSource(ctx.ip, ALLOW_FROM)) return new Response(null, { status: C.HTTP_FORBIDDEN, headers: secHeaders() })
 
   // WebSocket (app) – token in the Authorization header
   if (url.pathname === '/ws') {
@@ -1039,11 +1074,13 @@ function openDashboard(): void {
 const httpServer = startHttp()
 
 if (httpServer) {
-  const best = listLanIps()[0]?.address ?? 'unknown'
+  const overlay = findOverlayIp()
+  const best = (LAN_ALLOWED ? listLanIps()[0]?.address : overlay) ?? 'none'
   log(`🚀 RayBan Claude Channel ${C.VERSION} running on port ${PORT}`)
   log(`   Dashboard:  http://localhost:${PORT}   (QR code for pairing)`)
   log(`   App-Host:   ${best}:${PORT}`)
-  log(`   On the go:  ${findTailscaleIp() ?? 'Tailscale not found (optional, see README)'}`)
+  log(`   VPN:        ${overlay ?? (LAN_ALLOWED ? 'no VPN address found' : NO_ADDRESS)}`)
+  log(`   Allowed:    ${ALLOW_FROM.join(', ') || 'this PC only'}`)
   log(`   Token:      ${MASKED_TOKEN}  (full token in the dashboard)`)
   log(`   Voice:      ${tts.key ? 'ElevenLabs active' : 'iPhone voice (free)'}`)
   openDashboard()

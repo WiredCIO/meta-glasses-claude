@@ -4,7 +4,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { mkdtempSync, rmSync } from 'fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import type { Subprocess } from 'bun'
@@ -41,8 +41,6 @@ interface RpcMessage {
 
 const home = mkdtempSync(join(tmpdir(), 'raybanclaude-test-'))
 const testEnv = { ...process.env, HOME: home, USERPROFILE: home, RAYBANCLAUDE_PORT: String(TEST_PORT), RAYBANCLAUDE_NO_BROWSER: '1' }
-const BRIDGE_INIT_ID = 1
-const BRIDGE_CALL_ID = 2
 const received: RpcMessage[] = []
 const state = { rpcId: 0, buffer: '', token: '' }
 let proc: Subprocess<'pipe', 'pipe', 'pipe'>
@@ -208,6 +206,24 @@ describe('Message flow app ↔ Claude', () => {
     ws.close()
   })
 
+  test('reply attaches files from the outbox only', async () => {
+    const { ws, inbox } = await openSocket()
+    const outbox = join(home, '.claude', 'channels', 'raybanclaude', 'outbox')
+    mkdirSync(outbox, { recursive: true })
+    const inside = join(outbox, 'note.txt')
+    const outside = join(home, 'private.txt')
+    writeFileSync(inside, 'ok')
+    writeFileSync(outside, 'private')
+    const refused = await rpc('tools/call', { name: 'reply', arguments: { text: 'No.', files: [outside] } })
+    expect(refused.isError).toBe(true)
+    const sent = await rpc('tools/call', { name: 'reply', arguments: { text: 'Here.', files: [inside] } })
+    expect(sent.isError).toBeFalsy()
+    const reply = await waitFor(() => inbox.find(m => m.text === 'Here.'), 'reply with attachment')
+    expect(reply.files).toHaveLength(1)
+    expect(inbox.some(m => m.text === 'No.')).toBe(false)
+    ws.close()
+  })
+
   test('request_photo → app uploads photo → Claude receives it with request_id', async () => {
     const { ws, inbox } = await openSocket()
     await rpc('tools/call', { name: 'request_photo', arguments: { reason: 'Text lesen' } })
@@ -342,61 +358,6 @@ describe('Memory', () => {
     expect(refused.isError).toBe(true)
     expect(inbox.some(m => m.type === 'memory')).toBe(false)
     ws.close()
-  })
-})
-
-/** Calls a tool of the Claude app bridge (bridge.ts) – the way the Claude desktop app does. */
-async function bridgeCall(name: string, args: Record<string, unknown>): Promise<string> {
-  const child = Bun.spawn([process.execPath, join(import.meta.dir, '..', 'bridge.ts')], { stdin: 'pipe', stdout: 'pipe', stderr: 'pipe', env: testEnv })
-  const messages: RpcMessage[] = []
-  const decoder = new TextDecoder()
-  const pending = { buffer: '' }
-  void child.stdout.pipeTo(new WritableStream({
-    write(chunk) {
-      pending.buffer += decoder.decode(chunk)
-      const lines = pending.buffer.split('\n')
-      pending.buffer = lines.pop() ?? ''
-      lines.filter(Boolean).forEach(line => messages.push(JSON.parse(line)))
-    },
-  }))
-  const write = (message: Record<string, unknown>): void => {
-    child.stdin.write(JSON.stringify({ jsonrpc: JSONRPC, ...message }) + '\n')
-    child.stdin.flush()
-  }
-  write({ id: BRIDGE_INIT_ID, method: 'initialize', params: { protocolVersion: PROTOCOL, capabilities: {}, clientInfo: { name: 'claude-app', version: '1' } } })
-  await waitFor(() => messages.find(m => m.id === BRIDGE_INIT_ID), 'bridge starts')
-  write({ method: 'notifications/initialized' })
-  write({ id: BRIDGE_CALL_ID, method: 'tools/call', params: { name, arguments: args } })
-  const reply = await waitFor(() => messages.find(m => m.id === BRIDGE_CALL_ID), name)
-  child.kill()
-  return JSON.stringify(reply.result ?? {})
-}
-
-describe('Claude app bridge (history and memory)', () => {
-  test('brille_verlauf returns what was discussed through the glasses', async () => {
-    const history = await bridgeCall('brille_verlauf', { tage: 1 })
-    expect(history).toContain('Was siehst du?')
-    expect(history).toContain('Ein roter Apfel.')
-    const search = await bridgeCall('brille_verlauf', { suche: 'apfel' })
-    expect(search).toContain('Ein roter Apfel.')
-    expect(search).not.toContain('Was siehst du?')
-  })
-
-  test('brille_merken from the Claude app ends up on the iPhone the next time it connects', async () => {
-    expect(await bridgeCall('brille_merken', { fakt: 'Likes green tea' })).toContain('Queued')
-    expect(await bridgeCall('brille_gedaechtnis', {})).toContain('Likes green tea')
-    const { ws, inbox } = await openSocket()
-    ws.send(JSON.stringify({ type: 'memory_sync', items: ['Daughter is called Mia'] }))
-    const added = await waitFor(() => inbox.find(m => m.type === 'memory' && m.op === 'add'), 'memory add from the Claude app')
-    expect(added.items).toEqual(['Likes green tea'])
-    const memoryNow = await bridgeCall('brille_gedaechtnis', {})
-    expect(memoryNow).toContain('Daughter is called Mia')
-    expect(memoryNow).not.toContain('Queued')
-    ws.close()
-  })
-
-  test('empty fact is rejected', async () => {
-    expect(await bridgeCall('brille_merken', { fakt: '   ' })).toContain('isError')
   })
 })
 

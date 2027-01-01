@@ -3,7 +3,7 @@
 
 const REFRESH_MS = 3000
 const COPY_FEEDBACK_MS = 1800
-const state = { token: '', port: 0, host: '', tailscale: '' }
+const state = { token: '', port: 0, host: '', overlay: '', lanAllowed: false }
 
 const $ = id => document.getElementById(id)
 
@@ -30,28 +30,37 @@ async function copyText(text, button) {
 }
 
 function renderPairing() {
-  $('host').textContent = state.host
+  $('host').textContent = state.host || 'none'
   $('port').textContent = String(state.port)
   $('token').textContent = state.token
   const img = $('qr')
+  renderRemote()
+  if (!state.host) {
+    img.removeAttribute('src')
+    setStatus($('qr-hint'), 'No reachable address found', 'bad')
+    return
+  }
   img.src = '/api/pair.svg?host=' + encodeURIComponent(state.host)
   img.onload = () => setStatus($('qr-hint'), 'Scan with the iPhone camera')
   img.onerror = () => setStatus($('qr-hint'), 'Could not generate QR code', 'bad')
-  renderRemote()
 }
 
-/** Shows whether the iPhone can reach the PC on the go (via Tailscale). */
+/** Shows which address the iPhone uses to reach the PC. */
 function renderRemote() {
   const hint = $('remote-hint')
-  if (!state.tailscale) {
-    setStatus(hint, '🌍 On the go: Tailscale not found. Install Tailscale (free) on PC and iPhone and reload this page – see README “On the go”.')
+  if (!state.host) {
+    setStatus(hint, 'No reachable address found. Connect this PC and the iPhone to your VPN. To allow the local network, set RAYBANCLAUDE_ALLOW_FROM=lan. Then restart Claude Code and reload this page.', 'bad')
     return
   }
-  if (state.tailscale === state.host) {
-    setStatus(hint, '🌍 You are pairing directly via Tailscale (' + state.tailscale + ') – works at home and on the go.', 'ok')
+  if (!state.overlay) {
+    setStatus(hint, 'No VPN address found. The iPhone can reach this PC on the same Wi-Fi only.')
     return
   }
-  setStatus(hint, '🌍 On the go: via Tailscale (' + state.tailscale + ') – already included in the QR code. At home the app uses Wi-Fi, on the go it automatically uses Tailscale.', 'ok')
+  if (state.overlay === state.host) {
+    setStatus(hint, 'You are pairing through the VPN address (' + state.overlay + ').', 'ok')
+    return
+  }
+  setStatus(hint, 'The QR code includes the Wi-Fi address and the VPN address (' + state.overlay + ').', 'ok')
 }
 
 function renderBadges(status) {
@@ -111,15 +120,18 @@ async function init() {
   const local = await res.json()
   state.token = local.token
   state.port = local.port
-  state.tailscale = local.tailscale || ''
+  state.overlay = local.overlay || ''
+  state.lanAllowed = local.lanAllowed === true
   $('version').textContent = 'v' + local.version
 
   const select = $('ip-select')
-  const ips = local.ips.length ? local.ips : [{ address: 'localhost', iface: 'no network found' }]
+  // Without LAN access only the VPN address is offered
+  const usable = state.lanAllowed ? local.ips : local.ips.filter(ip => ip.address === state.overlay)
+  const ips = usable.length ? usable : [{ address: '', iface: 'no reachable address found' }]
   ips.forEach(ip => {
     const opt = document.createElement('option')
     opt.value = ip.address
-    opt.textContent = ip.address + ' – ' + ip.iface
+    opt.textContent = ip.address ? ip.address + ' (' + ip.iface + ')' : ip.iface
     select.append(opt)
   })
   state.host = ips[0].address
@@ -134,7 +146,7 @@ async function init() {
   })
   $('btn-copy').addEventListener('click', ev =>
     copyText('Host: ' + state.host + '\nPort: ' + state.port + '\nToken: ' + state.token
-      + (state.tailscale && state.tailscale !== state.host ? '\nOn the go (Tailscale): ' + state.tailscale : ''), ev.target))
+      + (state.overlay && state.overlay !== state.host ? '\nVPN address: ' + state.overlay : ''), ev.target))
   document.querySelectorAll('[data-copy]').forEach(btn =>
     btn.addEventListener('click', () => copyText($(btn.dataset.copy).textContent, btn)))
 

@@ -30,15 +30,15 @@
       </div>
       <div>
         <ol class="steps">
-          <li>Put your iPhone on the <b>same Wi-Fi</b> as this PC.</li>
+          <li>Connect your iPhone to the <b>same VPN</b> as this PC.</li>
           <li>Point the regular <b>Camera app</b> at the QR code.</li>
           <li>Tap “Open in RayBan Claude” and confirm – done.</li>
         </ol>
         <label class="field">Network address of this PC
           <select id="ip-select"></select>
         </label>
-        <p class="hint">Wrong address? Use the address of your Wi-Fi adapter (usually 192.168.…).</p>
-        <p class="hint" id="remote-hint">🌍 On the go: checking …</p>
+        <p class="hint">Only the VPN address is offered unless local network access is allowed.</p>
+        <p class="hint" id="remote-hint">Checking addresses …</p>
         <details class="manual">
           <summary>Enter manually</summary>
           <dl>
@@ -109,7 +109,7 @@
   <section class="card help">
     <h2>Help</h2>
     <ul>
-      <li><b>App won't connect?</b> Are phone and PC on the same Wi-Fi? On Windows, answer the firewall prompt on first start with “Allow” (private network).</li>
+      <li><b>App won't connect?</b> Check that the phone and PC are on the same VPN. Then run <code>firewall.ps1</code> in an administrator PowerShell.</li>
       <li><b>“Unauthorized”?</b> Scan the QR code again – the token has to match.</li>
       <li><b>No answer from Claude?</b> Claude Code has to be running with the command above; check <code>/mcp</code> in Claude.</li>
       <li><b>Glasses not streaming?</b> Meta AI app → glasses → turn on developer mode, unfold the temples, restart the glasses.</li>

@@ -88,7 +88,7 @@ export const LAN_10 = /^10\./
 // https://regex101.com/?flavor=javascript&regex=%5E172%5C.%281%5B6-9%5D%7C2%5Cd%7C3%5B01%5D%29%5C.&flags=m&testString=172.20.1.5%0A172.32.0.1
 export const LAN_172 = /^172\.(1[6-9]|2\d|3[01])\./
 
-// CGNAT range 100.64.0.0/10 (e.g. Tailscale). Matches: "100.101.5.2"; rejects: "100.128.0.1".
+// CGNAT range 100.64.0.0/10 (overlay VPNs such as Cloudflare Mesh). Matches: "100.101.5.2"; rejects: "100.128.0.1".
 // https://regex101.com/?flavor=javascript&regex=%5E100%5C.%286%5B4-9%5D%7C%5B7-9%5D%5Cd%7C1%5B01%5D%5Cd%7C12%5B0-7%5D%29%5C.&flags=m&testString=100.101.5.2%0A100.128.0.1
 export const CGNAT_100 = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./
 
@@ -100,9 +100,17 @@ export const LINK_LOCAL = /^169\.254\./
 // https://regex101.com/?flavor=javascript&regex=vethernet%7Cwsl%7Chyper-v%7Cvirtualbox%7Cvmware%7Cvbox%7Cdocker%7Cbr-%7Cutun%7Cloopback%7Cnpcap%7Czerotier&flags=im&testString=vEthernet%0AVirtualBox%20Host-Only%0AWLAN%0AEthernet
 export const VIRTUAL_IFACE = /vethernet|wsl|hyper-v|virtualbox|vmware|vbox|docker|br-|utun|loopback|npcap|zerotier/i
 
-// Tailscale adapter (stays usable despite VPN). Matches: "Tailscale"; rejects: "Ethernet".
-// https://regex101.com/?flavor=javascript&regex=tailscale&flags=im&testString=Tailscale%0AEthernet
-export const TAILSCALE_IFACE = /tailscale/i
+// Adapter of the overlay VPN (preferred source of the VPN address). Matches: "CloudflareWARP"; rejects: "Ethernet".
+// https://regex101.com/?flavor=javascript&regex=cloudflare%7Cwarp&flags=im&testString=CloudflareWARP%0AEthernet
+export const OVERLAY_IFACE = /cloudflare|warp/i
+
+// Start of a UNC or device path. Matches: two leading slashes or backslashes, as in "//server/share"; rejects: "/home/a".
+// https://regex101.com/?flavor=javascript&regex=%5E%5B%5C%5C%2F%5D%7B2%7D&flags=m&testString=%5C%5Cserver%5Cshare%0A%2F%2Fserver%2Fshare%0AC%3A%5Ca
+export const UNC_OR_DEVICE_PATH = /^[\\/]{2}/
+
+// Windows path with a drive letter. Matches: "C:/a", "d:/a"; rejects: "C:a", "/a", "a/b".
+// https://regex101.com/?flavor=javascript&regex=%5E%5BA-Za-z%5D%3A%5B%5C%5C%2F%5D&flags=m&testString=C%3A%5Ca%0Ad%3A%2Fa%0AC%3Aa
+export const WIN_DRIVE_PATH = /^[A-Za-z]:[\\/]/
 
 // Permission ID from Claude Code: exactly 5 lowercase letters a–z without l. Matches: "tbxkq"; rejects: "abcdl (contains l)", "ABCDE".
 // https://regex101.com/?flavor=javascript&regex=%5E%5Ba-km-z%5D%7B5%7D%24&flags=m&testString=tbxkq%0Aabcdl%0AABCDE
